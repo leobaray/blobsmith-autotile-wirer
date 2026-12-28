@@ -371,6 +371,7 @@ refuse to do.
 
 - **One-click wiring** — pick a sheet, press *Generate TileSet*, get a wired `<sheet>_tileset.tres` saved next to the PNG.
 - **Two layouts** — 47-blob (corners + sides, 8×6 tiles) or 16-tile (sides only, 8×2 tiles).
+- **Center variations** — one more row at the bottom, with 1 to 3 tiles from the left, becomes variations of the center tile: same peering bits, and a probability (6 for the center, 1 for each variation), so Godot mixes them while you paint. [Blobsmith Lite](https://blobsmith.itch.io/blobsmith-lite), free, exports that row when you draw variations.
 - **Automatic layout detection** — the file browser reads the PNG dimensions and pre-fills tile size and mode; a mismatch is reported instead of guessed.
 - **Correct terrain mode per layout** — `MATCH_CORNERS_AND_SIDES` for 47-blob, `MATCH_SIDES` for 16-tile.
 - **Per-tile peering bits** — derived from each tile's canonical neighbor mask, so painting resolves cleanly.
@@ -818,11 +819,11 @@ The UI (`plugin.gd`) only collects parameters and reports status. All of the mas
   build: **4.3, 4.4 and 4.7 pass** (15 + 23 checks, plus 16-mode and the nasty-name round-trip); **4.2 fails**
   — `TileMapLayer` does not exist before 4.3, so neither the verification script nor the workflow the plugin
   tells you to use ("add a TileMapLayer, set its TileSet") is available there.
-- An autotile sheet in the expected layout: 8 columns, tiles in ascending canonical-mask order — a **47-blob** sheet (8×6 tiles) or a **16-tile** sheet (8×2 tiles). The sheet under `examples/` is one such sheet.
+- An autotile sheet in the expected layout: 8 columns, tiles in ascending canonical-mask order — a **47-blob** sheet (8×6 tiles) or a **16-tile** sheet (8×2 tiles), with or without one more row of center variations. The sheet under `examples/` is one such sheet.
 
 ### Install
 
-**[⬇ Download the addon (v1.1.0, 16 KB)](https://github.com/leobaray/blobsmith-autotile-wirer/releases/download/v1.1.0/blobsmith-autotile-wirer-1.1.0.zip)** · [release notes](https://github.com/leobaray/blobsmith-autotile-wirer/releases/tag/v1.1.0)
+**[⬇ Download the addon (v1.2.0, 26 KB)](https://github.com/leobaray/blobsmith-autotile-wirer/releases/download/v1.2.0/blobsmith-autotile-wirer-1.2.0.zip)** · [release notes](https://github.com/leobaray/blobsmith-autotile-wirer/releases/tag/v1.2.0)
 
 Unzip it in your project root. It creates `addons/blobsmith_wirer/` and nothing
 else — no file lands anywhere but that folder, which a test asserts on every run
@@ -839,11 +840,8 @@ cp -r /path/to/blobsmith-autotile-wirer/addons/blobsmith_wirer addons/
 
 Then in the editor: **Project → Project Settings → Plugins →** enable *Blobsmith Autotile Wirer*.
 
-> **Nothing to find on the editor's AssetLib tab.** Searching the Godot Asset
-> Library for this addon returns no result — it is not listed there. Checked
-> 2026-09-01 against the Asset Library API for every 4.x from 4.3 to 4.7, with a
-> control term that does return results, so the zero is ours and not the query's.
-> The zip above is the current addon; the repository is the current everything.
+The plugin is also in the **AssetLib** tab of the editor: search for *Blobsmith Autotile Wirer*. New versions
+wait for a review there, so the zip above can be ahead of it.
 
 ### Use it (editor)
 
@@ -904,6 +902,7 @@ Engines it has actually been run on (`Godot_v<x>-stable_linux.x86_64`, headless)
 | 4.3.stable | pass |
 | 4.4.stable | pass |
 | 4.7.stable | pass |
+| 4.8.stable | pass |
 
 ## Project structure
 
@@ -1026,7 +1025,7 @@ blobsmith-autotile-wirer/
 
 ## Status and limitations
 
-- **Personal project, tagged 1.0.0.** The core is covered by the verification script above; there is no CI running it for you.
+- **Personal project, version 1.2.0.** The core is covered by the verification script above; there is no CI running it for you.
 - **The sheet must already be in the expected order.** The plugin wires masks by tile position; it does not reorder or validate the pixels of an arbitrary sheet. Feed it a sheet whose tiles are laid out in ascending canonical-mask order.
 - **Layouts:** only the 47-blob and 16-tile arrangements are supported. Other autotile schemes are out of scope.
 - **Collision** is a single full-square polygon per tile — enough for solid terrain, not per-shape edge collision.

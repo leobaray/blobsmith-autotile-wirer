@@ -8,6 +8,18 @@ func check(name: String, cond: bool) -> void:
 	if not cond:
 		failures += 1
 
+## A white sheet of `rows` rows; in the last one only the columns in `extra` are filled.
+## With 6 or 2 rows (or 8), `extra` is not used and every tile is white.
+func _sheet(t: int, rows: int, extra: Array) -> Image:
+	var img := Image.create(8 * t, rows * t, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	if rows in [3, 7]:
+		img.fill_rect(Rect2i(0, (rows - 1) * t, 8 * t, t), Color(0, 0, 0, 0))
+		for col in extra:
+			img.fill_rect(Rect2i(col * t, (rows - 1) * t, t, t), Color.WHITE)
+	return img
+
+
 func _initialize() -> void:
 	var Core := load("res://addons/blobsmith_wirer/wirer_core.gd")
 
@@ -64,6 +76,31 @@ func _initialize() -> void:
 	# the sheets the wirer DOES accept must never reach the classifier path
 	check("valid 47 sheet still detected", not Core.detect_layout(128, 96).is_empty())
 	check("valid 16 sheet still detected", not Core.detect_layout(256, 64).is_empty())
+
+	# the extra row of center variations: 1 to 3 tiles from the left, nothing else
+	var plain: Dictionary = Core.detect_sheet(_sheet(16, 6, []))
+	check("sheet without the extra row", plain == { "tile_size": 16, "sides_only": false, "variations": 0 })
+	check("no image, no answer", Core.detect_sheet(null).is_empty())
+	for n in [1, 2, 3]:
+		check("47 tiles + %d variation(s)" % n, Core.detect_sheet(_sheet(16, 7, range(n)))
+			== { "tile_size": 16, "sides_only": false, "variations": n })
+	check("16 tiles + 2 variations", Core.detect_sheet(_sheet(32, 3, [0, 1]))
+		== { "tile_size": 32, "sides_only": true, "variations": 2 })
+	for bad in [[], [1], [0, 2], [0, 1, 2, 3], range(8)]:
+		check("extra row %s is another layout" % [bad], Core.detect_sheet(_sheet(16, 7, bad)).is_empty())
+	var opaque := _sheet(16, 7, range(8))
+	opaque.convert(Image.FORMAT_RGB8)
+	check("opaque 8x7 is another layout", Core.detect_sheet(opaque).is_empty())
+	check("8x8 is another layout", Core.detect_sheet(_sheet(16, 8, [0])).is_empty())
+	var wired: TileSet = Core.build_tileset(ImageTexture.create_from_image(_sheet(16, 7, [0, 1])), 16, false, true, "T")
+	var wsrc := wired.get_source(0) as TileSetAtlasSource
+	check("47 tiles + 2 variations created", wsrc.get_tiles_count() == 49)
+	check("probabilities", wsrc.get_tile_data(Core.sheet_pos(46), 0).probability == 6.0
+		and wsrc.get_tile_data(Vector2i(0, 6), 0).probability == 1.0
+		and wsrc.get_tile_data(Vector2i(1, 6), 0).probability == 1.0
+		and wsrc.get_tile_data(Core.sheet_pos(45), 0).probability == 1.0)
+	var none: TileSet = Core.build_tileset(ImageTexture.create_from_image(_sheet(16, 7, [0, 2])), 16, false, true, "T")
+	check("another extra row is left alone", (none.get_source(0) as TileSetAtlasSource).get_tiles_count() == 47)
 
 	# build from the real example sheet
 	var tex: Texture2D = load("res://tiles/grass_47blob_16px.png")

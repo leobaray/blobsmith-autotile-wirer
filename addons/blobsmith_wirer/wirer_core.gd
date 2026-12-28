@@ -7,8 +7,17 @@ extends RefCounted
 ## Sheet layout: 8 columns, tiles in ascending canonical-mask order — the
 ## layout produced by Blobsmith (https://blobsmith.itch.io/blobsmith) and
 ## documented in the README. Bit layout: N=1 NE=2 E=4 SE=8 S=16 SW=32 W=64 NW=128.
+##
+## Blobsmith 1.1 can add one more row, with up to 3 variations of the center
+## tile, from the left. They get the bits of the center tile and a probability,
+## so Godot mixes them while you paint.
 
 const SHEET_COLS := 8
+const MAX_VARIATIONS := 3
+
+## The weights Blobsmith starts with. Change them per tile in the TileSet editor.
+const CENTER_PROBABILITY := 6.0
+const VARIATION_PROBABILITY := 1.0
 
 const _BIT_TO_NEIGHBOR := {
 	1: TileSet.CELL_NEIGHBOR_TOP_SIDE,
@@ -71,6 +80,45 @@ static func detect_layout(width: int, height: int) -> Dictionary:
 	if height == 2 * t:   # 16 tiles / 8 cols
 		return { "tile_size": t, "sides_only": true }
 	return {}
+
+## The answer of `detect_layout` plus `variations`, the number of tiles in the
+## extra row (0 without one). Empty when the sheet is something else.
+static func detect_sheet(image: Image) -> Dictionary:
+	if image == null:
+		return {}
+	var width := image.get_width()
+	var height := image.get_height()
+	var layout := detect_layout(width, height)
+	if not layout.is_empty():
+		layout["variations"] = 0
+		return layout
+	@warning_ignore("integer_division")
+	layout = detect_layout(width, height - width / SHEET_COLS)
+	if layout.is_empty():
+		return {}
+	layout["variations"] = count_variations(image, layout.tile_size, layout.sides_only)
+	return layout if layout.variations > 0 else {}
+
+
+## How many variations of the center tile sit in the row under the layout: 1 to
+## MAX_VARIATIONS tiles from the left and nothing else. Any other row counts as 0.
+static func count_variations(image: Image, tile_size: int, sides_only: bool) -> int:
+	var row := 2 if sides_only else 6
+	if image == null or image.get_size() != Vector2i(SHEET_COLS, row + 1) * tile_size:
+		return 0
+	var pixels := image
+	if pixels.is_compressed():
+		pixels = image.duplicate()
+		pixels.decompress()
+	var found := 0
+	for col in SHEET_COLS:
+		if pixels.get_region(Rect2i(Vector2i(col, row) * tile_size, Vector2i.ONE * tile_size)).is_invisible():
+			continue
+		if col != found or found == MAX_VARIATIONS:
+			return 0
+		found += 1
+	return found
+
 
 ## Known tile counts a sheet that ISN'T in Blobsmith layout usually has.
 const _KNOWN_COUNTS := [6, 9, 16, 47, 48, 256]
@@ -172,27 +220,41 @@ static func build_tileset(texture: Texture2D, tile_size: int, sides_only: bool,
 	# propagate to tiles once the source belongs to the TileSet
 	ts.add_source(src, 0)
 
-	var half := tile_size / 2.0
 	for i in masks.size():
-		var mask := masks[i]
-		var pos := sheet_pos(i)
-		src.create_tile(pos)
-		var td := src.get_tile_data(pos, 0)
-		td.terrain_set = 0
-		td.terrain = 0
-		for bit in _BIT_TO_NEIGHBOR:
-			if sides_only and (bit == 2 or bit == 8 or bit == 32 or bit == 128):
-				continue
-			if mask & bit:
-				td.set_terrain_peering_bit(_BIT_TO_NEIGHBOR[bit], 0)
-		if collision:
-			td.add_collision_polygon(0)
-			td.set_collision_polygon_points(0, 0, PackedVector2Array([
-				Vector2(-half, -half), Vector2(half, -half),
-				Vector2(half, half), Vector2(-half, half),
-			]))
+		_wire_tile(src, sheet_pos(i), masks[i], tile_size, sides_only, collision)
+
+	var center := masks.size() - 1   # the tile with ground on every side
+	var variations := count_variations(texture.get_image(), tile_size, sides_only)
+	if variations > 0:
+		src.get_tile_data(sheet_pos(center), 0).probability = CENTER_PROBABILITY
+	for i in variations:
+		var td := _wire_tile(src, Vector2i(i, 2 if sides_only else 6), masks[center],
+			tile_size, sides_only, collision)
+		td.probability = VARIATION_PROBABILITY
 
 	return ts
+
+
+static func _wire_tile(src: TileSetAtlasSource, pos: Vector2i, mask: int, tile_size: int,
+		sides_only: bool, collision: bool) -> TileData:
+	src.create_tile(pos)
+	var td := src.get_tile_data(pos, 0)
+	td.terrain_set = 0
+	td.terrain = 0
+	for bit in _BIT_TO_NEIGHBOR:
+		if sides_only and (bit == 2 or bit == 8 or bit == 32 or bit == 128):
+			continue
+		if mask & bit:
+			td.set_terrain_peering_bit(_BIT_TO_NEIGHBOR[bit], 0)
+	if collision:
+		var half := tile_size / 2.0
+		td.add_collision_polygon(0)
+		td.set_collision_polygon_points(0, 0, PackedVector2Array([
+			Vector2(-half, -half), Vector2(half, -half),
+			Vector2(half, half), Vector2(-half, half),
+		]))
+	return td
+
 
 ## Convenience: builds from a texture and saves the .tres next to it.
 ## Returns the saved path ("" on failure).

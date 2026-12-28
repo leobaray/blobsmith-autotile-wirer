@@ -40,7 +40,7 @@ func _build_dialog() -> void:
 	vb.custom_minimum_size.x = 430
 
 	var intro := Label.new()
-	intro.text = "Pick a 47-blob (8×6 tiles) or 16-tile (8×2) sheet in\nBlobsmith layout. Output: a wired .tres next to the PNG."
+	intro.text = "Pick a 47-blob (8×6 tiles) or 16-tile (8×2) sheet in Blobsmith layout, with or without the extra row of center variations. Output: a wired .tres next to the PNG."
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# without a width, a wrapping label asks for one line per letter and the window gets huge
 	intro.custom_minimum_size.x = 430
@@ -131,7 +131,7 @@ func _on_file(path: String) -> void:
 	_path_edit.text = path
 	var tex: Texture2D = load(path)
 	if tex:
-		var layout := BlobsmithWirerCore.detect_layout(tex.get_width(), tex.get_height())
+		var layout := BlobsmithWirerCore.detect_sheet(tex.get_image())
 		if layout.is_empty():
 			var what := BlobsmithWirerCore.classify_sheet(tex.get_width(), tex.get_height())
 			_status.text = "⚠ %d×%d is not a Blobsmith layout. %s" % [
@@ -140,7 +140,10 @@ func _on_file(path: String) -> void:
 		else:
 			_tile_size.value = layout.tile_size
 			_mode.selected = 1 if layout.sides_only else 0
-			_status.text = "Detected: %dpx tiles, %s." % [layout.tile_size, "16 sides-only" if layout.sides_only else "47-blob"]
+			var extra := ""
+			if layout.variations > 0:
+				extra = ", %d center variation%s" % [layout.variations, "" if layout.variations == 1 else "s"]
+			_status.text = "Detected: %dpx tiles, %s%s." % [layout.tile_size, "16 sides-only" if layout.sides_only else "47-blob", extra]
 			_pack_link.visible = false
 
 
