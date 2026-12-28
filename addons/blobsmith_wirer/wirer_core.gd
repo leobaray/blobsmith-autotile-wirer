@@ -54,6 +54,7 @@ static func blob16() -> Array[int]:
 	return out
 
 static func sheet_pos(index: int) -> Vector2i:
+	@warning_ignore("integer_division")
 	return Vector2i(index % SHEET_COLS, index / SHEET_COLS)
 
 ## Detects mode from image dimensions. Returns { tile_size, sides_only } or
@@ -61,6 +62,7 @@ static func sheet_pos(index: int) -> Vector2i:
 static func detect_layout(width: int, height: int) -> Dictionary:
 	if width % SHEET_COLS != 0:
 		return {}
+	@warning_ignore("integer_division")
 	var t := width / SHEET_COLS
 	if t < 2:
 		return {}
@@ -95,10 +97,12 @@ static func classify_sheet(width: int, height: int) -> Dictionary:
 	var t := mini(width, height)
 	while t >= 2:
 		if width % t == 0 and height % t == 0:
-			var cols := width / t
-			var rows := height / t
-			if cols * rows in _KNOWN_COUNTS:
-				readings.append(Vector3i(t, cols, rows))
+			@warning_ignore("integer_division")
+			var across := width / t
+			@warning_ignore("integer_division")
+			var down := height / t
+			if across * down in _KNOWN_COUNTS:
+				readings.append(Vector3i(t, across, down))
 			if fallback_t == 0 and t >= 8:
 				fallback_t = t
 		t -= 1
@@ -107,7 +111,9 @@ static func classify_sheet(width: int, height: int) -> Dictionary:
 		if fallback_t == 0:
 			return { "kind": "unknown", "tile_size": 0, "cols": 0, "rows": 0,
 				"hint": "no square tile size of 8px or more divides %dx%d evenly. Sheets with a margin or separation between tiles are not read by this wirer." % [width, height] }
+		@warning_ignore("integer_division")
 		var fc := width / fallback_t
+		@warning_ignore("integer_division")
 		var fr := height / fallback_t
 		return { "kind": "grid", "tile_size": fallback_t, "cols": fc, "rows": fr,
 			"hint": "%dx%d tiles at %dpx (%d in all). Blobsmith layout is 8 columns: 8x6 for 47-blob, 8x2 for 16 sides-only." % [fc, fr, fallback_t, fc * fr] }

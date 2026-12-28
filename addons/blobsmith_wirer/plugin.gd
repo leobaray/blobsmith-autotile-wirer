@@ -42,6 +42,8 @@ func _build_dialog() -> void:
 	var intro := Label.new()
 	intro.text = "Pick a 47-blob (8×6 tiles) or 16-tile (8×2) sheet in\nBlobsmith layout. Output: a wired .tres next to the PNG."
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# without a width, a wrapping label asks for one line per letter and the window gets huge
+	intro.custom_minimum_size.x = 430
 	vb.add_child(intro)
 
 	var row := HBoxContainer.new()
@@ -86,6 +88,7 @@ func _build_dialog() -> void:
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size.x = 430
 	vb.add_child(_status)
 
 	var promo := LinkButton.new()
